@@ -1,114 +1,382 @@
 ---
-import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import BaseHead from '../../components/BaseHead.astro';
-import Footer from '../../components/Footer.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
 import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 
 const posts = (await getCollection('blog')).sort(
 	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
+
+const allTags = [...new Set(
+	posts
+		.filter(post => post.data.tags && post.data.tags.length > 0)
+		.flatMap(post => post.data.tags)
+)].sort();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+		<BaseHead title={`Blog - ${SITE_TITLE}`} description={SITE_DESCRIPTION} />
 		<style>
-			main {
-				width: 960px;
+			.layout {
+				display: flex;
+				min-height: 100vh;
 			}
-			ul {
+
+			/* 左侧边栏 */
+			.sidebar {
+				width: 240px;
+				flex-shrink: 0;
+				padding: 6rem 1.5rem 2rem;
+				position: sticky;
+				top: 0;
+				height: 100vh;
+				overflow-y: auto;
+				background: var(--bg-primary);
+				display: none;
+			}
+
+			@media (min-width: 900px) {
+				.sidebar {
+					display: block;
+				}
+			}
+
+			.sidebar::-webkit-scrollbar {
+				width: 1px;
+			}
+
+			.sidebar-title {
+				font-size: 0.6875rem;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 0.08em;
+				color: var(--text-tertiary);
+				margin-bottom: 0.75rem;
+			}
+
+			.tag-list {
+				list-style: none;
+				padding: 0;
+				margin: 0;
 				display: flex;
 				flex-wrap: wrap;
-				gap: 2rem;
-				list-style-type: none;
+				gap: 0.375rem;
+			}
+
+			.tag-list li {
 				margin: 0;
-				padding: 0;
 			}
-			ul li {
-				width: calc(50% - 1rem);
-			}
-			ul li * {
+
+			.tag-link {
+				display: inline-block;
+				padding: 0.25rem 0.5rem;
+				font-size: 0.75rem;
+				font-weight: 500;
+				color: var(--text-secondary);
 				text-decoration: none;
-				transition: 0.2s ease;
+				border: 1px solid var(--border);
+				border-radius: var(--radius-sm);
+				transition: all 0.15s ease;
+				cursor: pointer;
 			}
-			ul li:first-child {
-				width: 100%;
-				margin-bottom: 1rem;
-				text-align: center;
+
+			.tag-link:hover {
+				border-color: var(--border-hover);
+				color: var(--text-primary);
 			}
-			ul li:first-child img {
-				width: 100%;
+
+			.tag-link.active {
+				background: var(--text-primary);
+				color: var(--bg-primary);
+				border-color: var(--text-primary);
 			}
-			ul li:first-child .title {
-				font-size: 2.369rem;
+
+			/* 主内容区 */
+			.main {
+				flex: 1;
+				min-width: 0;
 			}
-			ul li img {
-				margin-bottom: 0.5rem;
-				border-radius: 12px;
+
+			.container {
+				max-width: 720px;
+				margin: 0 auto;
+				padding: 4rem 1.5rem 3rem;
 			}
-			ul li a {
+
+			.page-header {
+				margin-bottom: 2.5rem;
+			}
+
+			.page-title {
+				font-size: 2rem;
+				font-weight: 700;
+				letter-spacing: -0.04em;
+				margin: 0 0 0.5rem;
+			}
+
+			.page-subtitle {
+				color: var(--text-secondary);
+				font-size: 0.9375rem;
+				margin: 0;
+			}
+
+			/* 移动端标签 */
+			.mobile-tag-filter {
+				margin-bottom: 1.5rem;
+				overflow-x: auto;
+				-webkit-overflow-scrolling: touch;
+			}
+
+			@media (min-width: 900px) {
+				.mobile-tag-filter {
+					display: none;
+				}
+			}
+
+			.mobile-tag-list {
+				display: flex;
+				gap: 0.5rem;
+				list-style: none;
+				padding: 0;
+				margin: 0;
+			}
+
+			.mobile-tag-link {
+				padding: 0.375rem 0.75rem;
+				font-size: 0.8125rem;
+				font-weight: 500;
+				color: var(--text-secondary);
+				text-decoration: none;
+				background: var(--bg-secondary);
+				border-radius: var(--radius-sm);
+				white-space: nowrap;
+				transition: all 0.15s ease;
+			}
+
+			.mobile-tag-link:hover,
+			.mobile-tag-link.active {
+				background: var(--text-primary);
+				color: var(--bg-primary);
+			}
+
+			.post-list {
+				list-style: none;
+				padding: 0;
+				margin: 0;
+			}
+
+			.post-item {
+				padding: 1.5rem 0;
+				border-bottom: 1px solid var(--border);
+			}
+
+			.post-item:first-child {
+				border-top: 1px solid var(--border);
+			}
+
+			.post-item.hidden {
+				display: none;
+			}
+
+			.post-link {
 				display: block;
+				text-decoration: none;
+				border: none;
+				color: inherit;
 			}
-			.title {
+
+			.post-link:hover .post-title {
+				color: var(--text-secondary);
+			}
+
+			.post-title {
+				font-size: 1.25rem;
+				font-weight: 600;
+				margin: 0 0 0.5rem;
+				color: var(--text-primary);
+				transition: color 0.15s ease;
+				letter-spacing: -0.02em;
+			}
+
+			.post-meta {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.75rem;
+				font-size: 0.8125rem;
+				color: var(--text-tertiary);
+				margin-bottom: 0.625rem;
+			}
+
+			.post-date {
+				font-weight: 500;
+			}
+
+			.post-tags {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.375rem;
+			}
+
+			.post-tag {
+				padding: 0.125rem 0.5rem;
+				font-size: 0.6875rem;
+				font-weight: 500;
+				background: var(--bg-tertiary);
+				border-radius: 9999px;
+				color: var(--text-secondary);
+			}
+
+			.post-description {
+				color: var(--text-secondary);
+				font-size: 0.9375rem;
+				line-height: 1.5;
 				margin: 0;
-				color: rgb(var(--black));
-				line-height: 1;
 			}
-			.date {
-				margin: 0;
-				color: rgb(var(--gray));
+
+			.empty-state {
+				display: none;
+				text-align: center;
+				padding: 4rem 1rem;
+				color: var(--text-tertiary);
 			}
-			ul li a:hover h4,
-			ul li a:hover .date {
-				color: rgb(var(--accent));
-			}
-			ul a:hover img {
-				box-shadow: var(--box-shadow);
-			}
-			@media (max-width: 720px) {
-				ul {
-					gap: 0.5em;
-				}
-				ul li {
-					width: 100%;
-					text-align: center;
-				}
-				ul li:first-child {
-					margin-bottom: 0;
-				}
-				ul li:first-child .title {
-					font-size: 1.563em;
-				}
+
+			.empty-state.visible {
+				display: block;
 			}
 		</style>
 	</head>
 	<body>
 		<Header />
-		<main>
-			<section>
-				<ul>
-					{
-						posts.map((post) => (
+		<div class="layout">
+			<!-- 左侧边栏 -->
+			<aside class="sidebar">
+				<div class="sidebar-title">Categories</div>
+				<ul class="tag-list" id="tagList">
+					<li><a href="#" class="tag-link active" data-tag="">All</a></li>
+					{allTags.map((tag) => (
+						<li><a href="#" class="tag-link" data-tag={tag}>{tag}</a></li>
+					))}
+				</ul>
+			</aside>
+
+			<!-- 主内容 -->
+			<main class="main">
+				<div class="container">
+					<header class="page-header">
+						<h1 class="page-title">Blog</h1>
+						<p class="page-subtitle">探索前端技术的无限可能</p>
+					</header>
+
+					<!-- 移动端标签 -->
+					<div class="mobile-tag-filter">
+						<ul class="mobile-tag-list" id="mobileTagList">
 							<li>
-								<a href={`/blog/${post.id}/`}>
-									{post.data.heroImage && (
-										<Image width={720} height={360} src={post.data.heroImage} alt="" />
-									)}
-									<h4 class="title">{post.data.title}</h4>
-									<p class="date">
-										<FormattedDate date={post.data.pubDate} />
-									</p>
+								<a href="#" class="mobile-tag-link active" data-tag="">All</a>
+							</li>
+							{allTags.map((tag) => (
+								<li>
+									<a href="#" class="mobile-tag-link" data-tag={tag}>{tag}</a>
+								</li>
+							))}
+						</ul>
+					</div>
+
+					<ul class="post-list" id="postList">
+						{posts.map((post) => (
+							<li class="post-item" data-tags={JSON.stringify(post.data.tags || [])}>
+								<a href={`/blog/${post.id}/`} class="post-link">
+									<h2 class="post-title">{post.data.title}</h2>
+									<div class="post-meta">
+										<span class="post-date">
+											<FormattedDate date={post.data.pubDate} />
+										</span>
+										{post.data.tags && post.data.tags.length > 0 && (
+											<span class="post-tags">
+												{post.data.tags.map((tag) => (
+													<span class="post-tag">{tag}</span>
+												))}
+											</span>
+										)}
+									</div>
+									<p class="post-description">{post.data.description}</p>
 								</a>
 							</li>
-						))
-					}
-				</ul>
-			</section>
-		</main>
+						))}
+					</ul>
+
+					<div class="empty-state" id="emptyState">
+						<p>No posts found with this tag</p>
+					</div>
+				</div>
+			</main>
+		</div>
 		<Footer />
 	</body>
 </html>
+
+<script>
+	const tagLinks = document.querySelectorAll('.tag-link');
+	const mobileTagLinks = document.querySelectorAll('.mobile-tag-link');
+	const postItems = document.querySelectorAll('.post-item');
+	const emptyState = document.getElementById('emptyState');
+
+	function filterPosts(selectedTag: string) {
+		let visibleCount = 0;
+		postItems.forEach(item => {
+			const tags = JSON.parse(item.getAttribute('data-tags') || '[]');
+			if (!selectedTag || tags.includes(selectedTag)) {
+				item.classList.remove('hidden');
+				visibleCount++;
+			} else {
+				item.classList.add('hidden');
+			}
+		});
+
+		if (visibleCount === 0) {
+			emptyState.classList.add('visible');
+		} else {
+			emptyState.classList.remove('visible');
+		}
+	}
+
+	function updateActiveLinks(selectedTag: string) {
+		tagLinks.forEach(l => l.classList.remove('active'));
+		mobileTagLinks.forEach(l => l.classList.remove('active'));
+
+		tagLinks.forEach(l => {
+			if (l.getAttribute('data-tag') === selectedTag) {
+				l.classList.add('active');
+			}
+		});
+
+		mobileTagLinks.forEach(l => {
+			if (l.getAttribute('data-tag') === selectedTag) {
+				l.classList.add('active');
+			}
+		});
+	}
+
+	tagLinks.forEach(link => {
+		link.addEventListener('click', (e) => {
+			e.preventDefault();
+			const selectedTag = link.getAttribute('data-tag') || '';
+			updateActiveLinks(selectedTag);
+			filterPosts(selectedTag);
+		});
+	});
+
+	mobileTagLinks.forEach(link => {
+		link.addEventListener('click', (e) => {
+			e.preventDefault();
+			const selectedTag = link.getAttribute('data-tag') || '';
+			updateActiveLinks(selectedTag);
+			filterPosts(selectedTag);
+		});
+	});
+</script>
